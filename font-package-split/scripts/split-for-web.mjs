@@ -1,96 +1,125 @@
 #!/usr/bin/env node
 /**
- * split-for-web：将单个字体文件拆分为多个分片，便于 Web 按需加载。
- * 仅做分包一件事，不修改字体内容。默认 .woff2；加 --ttf 则输出 .ttf。
+ * split-for-web：把单个字体文件拆成多个分片 + result.css，供 Web 按 unicode-range 按需加载。
+ * 只做分包，不改字体内容。默认输出 .woff2 分片；--ttf 输出 .ttf 分片。
  *
- * 用法:
- *   node split-for-web.mjs --input <字体文件> --out-dir <输出目录>
- *   node split-for-web.mjs --input <字体文件> --out-dir <输出目录> --ttf
- *
- * 参数:
- *   --input   必填。单个字体文件路径，支持 .ttf | .otf | .woff2（woff2 输入不推荐）
- *   --out-dir 必填。输出目录路径，将在此目录生成多个字体分片及 result.css、index.html 等
- *   --ttf     可选。输出 TTF 分片；不传则输出 WOFF2
- *
- * 示例:
- *   node split-for-web.mjs --input ./subset.ttf --out-dir ./font
- *   node split-for-web.mjs --input ./subset.ttf --out-dir ./font --ttf
- *
- * 依赖: cn-font-split（优先全局，否则项目根/技能目录 node_modules，最后找不到再在技能目录 npm install）
+ * 依赖：Node 18+、cn-font-split（查找顺序：技能目录 node_modules → 当前项目 → 全局）。
+ *       --ttf 时还需要装有 fonttools 的 Python（优先环境变量 PYTHON）。
  */
 
 import fs from "fs";
 import path from "path";
-import { spawnSync } from "child_process";
+import { spawnSync, execSync } from "child_process";
 import { fileURLToPath, pathToFileURL } from "url";
-import { createRequire } from "module";
+import { parseArgs } from "util";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SKILL_ROOT = path.resolve(__dirname, "..");
-const CN_FONT_SPLIT_PATH = path.join(SKILL_ROOT, "node_modules", "cn-font-split", "dist", "auto.mjs");
-const require = createRequire(import.meta.url);
+const SKILL_LOCAL_ENTRY = path.join(SKILL_ROOT, "node_modules", "cn-font-split", "dist", "auto.mjs");
+const FONT_DISPLAY = ["auto", "block", "swap", "fallback", "optional"];
 
-function printUsage() {
-  console.log(`
-split-for-web — 将字体拆分为 Web 分包（默认 .woff2 + result.css；--ttf 则 .ttf）
+const USAGE = `
+split-for-web — 将字体拆分为 Web 分包（多个分片 + result.css + index.html 预览页）
 
 用法:
-  node split-for-web.mjs --input <字体文件> --out-dir <输出目录> [--ttf]
+  node split-for-web.mjs --input <字体文件> --out-dir <输出目录> [选项]
 
 参数:
-  --input <path>   必填。输入字体文件（.ttf | .otf | .woff2）
-  --out-dir <path> 必填。输出目录，将写入多个字体分片与 result.css、index.html 等
-  --ttf            可选。输出 TTF 分片；不传则输出 WOFF2
+  -i, --input <path>        必填。输入字体（.ttf | .otf | .woff2），通常是子集后的单文件
+  -o, --out-dir <path>      必填。输出目录
+      --family <name>       CSS 中的 font-family，默认取字体内名称
+      --weight <w>          CSS 中的 font-weight，如 400 / 700
+      --font-display <v>    auto | block | swap | fallback | optional，默认 swap
+      --ttf                 输出 .ttf 分片（默认 .woff2，体积更小，一般无需改）
+  -h, --help                显示帮助
 
 示例:
-  node split-for-web.mjs --input ./my-subset.ttf --out-dir ./font
-  node split-for-web.mjs --input ./my-subset.ttf --out-dir ./font --ttf
-`);
+  node split-for-web.mjs -i ./subset.woff2 -o ./public/font --family "MyFont" --weight 400
+`;
+
+function fail(msg) {
+  console.error(`Error: ${msg}`);
+  process.exit(1);
 }
 
-function parseArgs() {
-  const args = process.argv.slice(2);
-  const out = { input: null, outDir: null, ttf: false };
-  for (let i = 0; i < args.length; i++) {
-    if ((args[i] === "--input" || args[i] === "-i") && args[i + 1]) {
-      out.input = path.resolve(args[++i]);
-    } else if ((args[i] === "--out-dir" || args[i] === "-o") && args[i + 1]) {
-      out.outDir = path.resolve(args[++i]);
-    } else if (args[i] === "--ttf") {
-      out.ttf = true;
-    } else if (args[i] === "--help" || args[i] === "-h") {
-      printUsage();
-      process.exit(0);
-    }
+function readArgs() {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      strict: true,
+      options: {
+        input: { type: "string", short: "i" },
+        "out-dir": { type: "string", short: "o" },
+        family: { type: "string" },
+        weight: { type: "string" },
+        "font-display": { type: "string", default: "swap" },
+        ttf: { type: "boolean", default: false },
+        help: { type: "boolean", short: "h", default: false },
+      },
+    });
+  } catch (e) {
+    console.error(`Error: ${e.message}`);
+    console.log(USAGE);
+    process.exit(1);
   }
-  return out;
+  const v = parsed.values;
+  if (v.help) {
+    console.log(USAGE);
+    process.exit(0);
+  }
+  if (!v.input || !v["out-dir"]) {
+    console.error("Error: 缺少 --input 或 --out-dir");
+    console.log(USAGE);
+    process.exit(1);
+  }
+  if (!FONT_DISPLAY.includes(v["font-display"])) {
+    fail(`--font-display 须为 ${FONT_DISPLAY.join(" | ")}，收到: ${v["font-display"]}`);
+  }
+  return {
+    input: path.resolve(v.input),
+    outDir: path.resolve(v["out-dir"]),
+    family: v.family,
+    weight: v.weight,
+    fontDisplay: v["font-display"],
+    ttf: v.ttf,
+  };
 }
 
 async function loadCnFontSplit() {
-  // Prefer skill-local install (complete native libs) over broken global installs.
-  if (fs.existsSync(CN_FONT_SPLIT_PATH)) {
-    return await import(pathToFileURL(CN_FONT_SPLIT_PATH).href);
+  // 1) 技能目录内安装（原生库最完整，最可靠）
+  if (fs.existsSync(SKILL_LOCAL_ENTRY)) {
+    return await import(pathToFileURL(SKILL_LOCAL_ENTRY).href);
   }
+  // 2) 当前项目 node_modules
+  const projectEntry = path.join(process.cwd(), "node_modules", "cn-font-split", "dist", "auto.mjs");
+  if (fs.existsSync(projectEntry)) {
+    return await import(pathToFileURL(projectEntry).href);
+  }
+  // 3) 全局安装
   try {
-    return await import("cn-font-split");
-  } catch (e) {
-    try {
-      const globalRoot = require("child_process")
-        .execSync("npm root -g", { encoding: "utf8" })
-        .trim();
-      const globalEntry = path.join(globalRoot, "cn-font-split", "dist", "auto.mjs");
-      if (fs.existsSync(globalEntry)) {
-        return await import(pathToFileURL(globalEntry).href);
-      }
-    } catch (_) {
-      /* fall through */
+    const globalRoot = execSync("npm root -g", { encoding: "utf8" }).trim();
+    const globalEntry = path.join(globalRoot, "cn-font-split", "dist", "auto.mjs");
+    if (fs.existsSync(globalEntry)) {
+      return await import(pathToFileURL(globalEntry).href);
     }
-    throw e;
+  } catch {
+    /* fall through */
   }
+  fail(`未找到 cn-font-split。请在技能目录执行: npm install（目录: ${SKILL_ROOT}）`);
+}
+
+/** 找一个能 import fontTools 的 Python：PYTHON 环境变量 → python3 → python → py */
+function findPython() {
+  const candidates = [process.env.PYTHON, "python3", "python", "py"].filter(Boolean);
+  for (const exe of candidates) {
+    const r = spawnSync(exe, ["-c", "import fontTools"], { encoding: "utf8" });
+    if (r.status === 0) return exe;
+  }
+  return null;
 }
 
 /**
- * cn-font-split 当前 FFI 实际固定产出 .woff2；--ttf 时用 fonttools 转为 .ttf，
+ * cn-font-split 当前实际固定产出 .woff2；--ttf 时用 fonttools 转为 .ttf，
  * 并同步改写 result.css / index.html 中的引用。
  */
 function convertWoff2ShardsToTtf(outDir) {
@@ -102,73 +131,75 @@ from fontTools.ttLib import TTFont
 out = Path(sys.argv[1])
 n = 0
 for src in sorted(out.glob("*.woff2")):
-    dst = src.with_suffix(".ttf")
     font = TTFont(str(src))
     font.flavor = None
-    font.save(str(dst))
+    font.save(str(src.with_suffix(".ttf")))
     font.close()
     src.unlink()
     n += 1
 
 for name in ("result.css", "index.html"):
     p = out / name
-    if not p.is_file():
-        continue
-    text = p.read_text(encoding="utf-8")
-    text = text.replace(".woff2", ".ttf").replace('format("woff2")', 'format("truetype")').replace("format('woff2')", "format('truetype')")
-    p.write_text(text, encoding="utf-8")
-
-print(f"converted {n} shards to ttf")
+    if p.is_file():
+        t = p.read_text(encoding="utf-8")
+        t = t.replace(".woff2", ".ttf").replace('format("woff2")', 'format("truetype")').replace("format('woff2')", "format('truetype')")
+        p.write_text(t, encoding="utf-8")
+print(f"已将 {n} 个分片转为 ttf")
 `.trim();
 
-  const r = spawnSync("python3", ["-c", py, outDir], { encoding: "utf8" });
-  if (r.status !== 0) {
-    console.error(r.stderr || r.stdout || "fonttools convert failed");
-    process.exit(r.status || 1);
+  const python = findPython();
+  if (!python) {
+    fail("--ttf 需要装有 fonttools 的 Python。请激活 venv 后重试，或设置环境变量 PYTHON 指向该解释器");
   }
+  const r = spawnSync(python, ["-c", py, outDir], { encoding: "utf8" });
+  if (r.status !== 0) fail(r.stderr || r.stdout || "fonttools 转换失败");
   if (r.stdout) process.stdout.write(r.stdout);
 }
 
+function human(n) {
+  return n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function summarize(outDir, inputSize, ext) {
+  const shards = fs.readdirSync(outDir).filter((f) => f.endsWith(ext));
+  const sizes = shards.map((f) => fs.statSync(path.join(outDir, f)).size);
+  const total = sizes.reduce((a, b) => a + b, 0);
+  console.log("分包完成");
+  console.log(`  输出目录: ${outDir}`);
+  console.log(`  分片: ${shards.length} 个 ${ext}，合计 ${human(total)}（输入 ${human(inputSize)}），单片最大 ${human(Math.max(0, ...sizes))}`);
+  console.log(`  引用: <link rel="stylesheet" href=".../${path.basename(outDir)}/result.css">，预览: ${path.join(outDir, "index.html")}`);
+}
+
 async function main() {
-  const { input, outDir, ttf } = parseArgs();
-  if (!input || !outDir) {
-    console.error("Error: 缺少 --input 或 --out-dir");
-    printUsage();
-    process.exit(1);
-  }
-  if (!fs.existsSync(input)) {
-    console.error("Error: 输入文件不存在:", input);
-    process.exit(1);
-  }
+  const opts = readArgs();
+  if (!fs.existsSync(opts.input)) fail(`输入文件不存在: ${opts.input}`);
 
-  const buffer = new Uint8Array(fs.readFileSync(input));
-  const mod = await loadCnFontSplit();
-  const { fontSplit } = mod;
+  const { fontSplit } = await loadCnFontSplit();
+  const css = { fontDisplay: opts.fontDisplay };
+  if (opts.family) css.fontFamily = opts.family;
+  if (opts.weight) css.fontWeight = String(opts.weight);
 
+  fs.mkdirSync(opts.outDir, { recursive: true });
   await fontSplit({
-    input: buffer,
-    outDir,
-    // Prefer native ttf when supported; older FFI may still emit woff2.
-    targetType: ttf ? "ttf" : "woff2",
-    css: { fontDisplay: "block" },
+    input: new Uint8Array(fs.readFileSync(opts.input)),
+    outDir: opts.outDir,
+    targetType: opts.ttf ? "ttf" : "woff2",
+    css,
   });
 
-  if (ttf) {
-    const hasWoff2 = fs.readdirSync(outDir).some((f) => f.endsWith(".woff2"));
-    const hasTtf = fs.readdirSync(outDir).some((f) => f.endsWith(".ttf"));
-    if (hasWoff2 && !hasTtf) {
-      convertWoff2ShardsToTtf(outDir);
+  if (opts.ttf) {
+    const files = fs.readdirSync(opts.outDir);
+    if (files.some((f) => f.endsWith(".woff2")) && !files.some((f) => f.endsWith(".ttf"))) {
+      convertWoff2ShardsToTtf(opts.outDir);
     }
   }
 
-  console.log(`Split output (${ttf ? "ttf" : "woff2"}) written to:`, outDir);
+  summarize(opts.outDir, fs.statSync(opts.input).size, opts.ttf ? ".ttf" : ".woff2");
 }
 
 main().catch((err) => {
   if (err?.code === "ERR_FFI" || err?.message?.includes("dlopen")) {
-    console.error(
-      "Error: cn-font-split 需要原生库。请在技能目录执行 npm install 并允许 postinstall，或使用已配置好的环境。"
-    );
+    console.error("Error: cn-font-split 需要原生库。请在技能目录执行 npm install 并允许 postinstall 脚本。");
   }
   console.error(err);
   process.exit(1);

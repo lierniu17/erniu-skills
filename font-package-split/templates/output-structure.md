@@ -1,25 +1,29 @@
-# 分包输出结构（标准化）
+# 分包输出结构
 
-执行 `split-for-web.mjs` 后，`--out-dir` 目录内将包含以下文件，便于前端统一引用。
-
-## 文件说明
+执行分包（`subset.py --split-dir` 或 `split-for-web.mjs`）后，输出目录内包含：
 
 | 文件/模式 | 说明 |
 |-----------|------|
-| `*.woff2` | 多个字体分片，按 Unicode 区块拆分，浏览器按需加载 |
-| `result.css` | 含 `@font-face` 与 `unicode-range`，所有 `@font-face` 的 `font-display` 均为 `block`，页面直接 `<link>` 引用即可 |
+| `*.woff2`（`--ttf` 时为 `*.ttf`） | 字体分片，按 Unicode 区块拆分，浏览器按需加载 |
+| `result.css` | `@font-face` + `unicode-range`，`font-family` / `font-weight` / `font-display` 由参数决定（默认 `font-display: swap`） |
 | `index.html` | 本地预览页，用于检查字体显示 |
-| `index.proto` / `reporter.bin` | cn-font-split 元数据，一般无需直接使用 |
+| `index.proto` / `reporter.bin` | cn-font-split 元数据，一般无需使用，可不部署 |
 
-## 前端引用方式
+## 前端引用
 
 ```html
-<link rel="stylesheet" href="font/result.css" />
+<link rel="stylesheet" href="/fonts/myfont/result.css" />
 ```
 
-或复制 `result.css` 中的 `@font-face` 到项目样式。字体族名称以 cn-font-split 输出为准（可在脚本或 cn-font-split 的 `css` 选项中配置）。本技能分包脚本固定使用 `font-display: block`。
+```css
+body {
+  font-family: "MyFont", system-ui, sans-serif; /* 与 --family 一致 */
+}
+```
+
+也可以把 `result.css` 中的 `@font-face` 复制进项目样式，注意分片的相对路径要随之调整。
 
 ## 与子集输出的关系
 
-- 子集脚本 `subset.py` 仅输出**单个** `.ttf` 或 `.woff2` 文件。
-- 分包脚本 `split-for-web.mjs` 读取该单文件，在 `--out-dir` 下生成上述多文件结构。
+- `subset.py` 输出**单个** `.woff2` / `.ttf` 文件；字符量少时可直接用 `@font-face` 引用它，无需分包。
+- 分包读取该单文件，在输出目录生成上述多文件结构。
