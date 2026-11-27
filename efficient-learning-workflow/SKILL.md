@@ -1,7 +1,7 @@
 ---
-name: efficient-learning
+name: efficient-learning-workflow
 version: 1.0.0
-display_name: 高效学习
+display_name: 高效学习流水线
 display_name_en: Efficient Learning
 description_zh: 把「我想学 X」变成一条带交付物的学习流水线：学习契约、前测、学习地图、核心 20%、问答练习、速查表、资源与周路线、闭卷费曼检验和间隔重复排期，内置 8 种学习方法。
 description_en: Turn "I want to learn X" into a structured learning pipeline with deliverables — learning contract, pre-test, learning map, core 20%, Q&A practice, cheat sheet, resources and weekly roadmap, Feynman check, and spaced-repetition schedule, built on 8 learning methods.
