@@ -1,5 +1,10 @@
 ---
 name: figma-image-download
+version: 1.0.0
+display_name: Figma 图片批量下载
+display_name_en: Figma Image Download
+description_zh: 通过 Figma REST API 按 node-id 批量导出 Figma 文件中的图片、画框或组件到本地，并按规则重命名。
+description_en: Batch-export images, frames, or components from Figma files to local files by node-id via the Figma REST API, with renaming.
 description: Download images from Figma files via the Figma REST API. Triggers when the user asks to download, export, or save Figma images, frames, or components to local files. Keywords include download Figma images, export Figma nodes, save Figma frames as png, batch download Figma images, or any request to export specific Figma node-ids to local image files.
 ---
 

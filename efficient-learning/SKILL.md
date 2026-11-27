@@ -1,5 +1,10 @@
 ---
 name: efficient-learning
+version: 1.0.0
+display_name: 高效学习
+display_name_en: Efficient Learning
+description_zh: 把「我想学 X」变成一条带交付物的学习流水线：学习契约、前测、学习地图、核心 20%、问答练习、速查表、资源与周路线、闭卷费曼检验和间隔重复排期，内置 8 种学习方法。
+description_en: Turn "I want to learn X" into a structured learning pipeline with deliverables — learning contract, pre-test, learning map, core 20%, Q&A practice, cheat sheet, resources and weekly roadmap, Feynman check, and spaced-repetition schedule, built on 8 learning methods.
 description: "中文高效学习流水线。把「我想学 X」这类模糊愿望，变成一条带交付物、跨三天的流程：学习契约（含教学期待）→ 前测 → 学习地图 → 最小闭环核心（约 20%）→ 一问一答（含交错练习）→ 一页速查表 → 5 个资源 + 周路线 → 闭卷费曼 → 间隔重复排期。内置 8 个学习方法（费曼、遗忘曲线、巨人学习法、学习金字塔、西蒙学习法、刻意练习、学习区模型、布鲁姆分类）的落地动作。适用于：用户说想学/学会/入门/精通某主题、要学习路线/学习计划/学习地图、要速查表/cheat sheet、要复习计划、要检验自己是否真懂。Triggers: 高效学习、我想学、怎么学、学习地图、学习路线、学习计划、速查表、cheat sheet、复习计划、费曼、检验我、考考我。"
 ---
 

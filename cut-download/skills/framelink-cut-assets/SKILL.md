@@ -1,5 +1,10 @@
 ---
 name: framelink-cut-assets
+version: 1.0.0
+display_name: Framelink 切图导出
+display_name_en: Framelink Cut Assets
+description_zh: 通过 Framelink Figma MCP 把设计稿切图导出到项目目录，并用内置脚本调用 pngquant 压缩 PNG。
+description_en: Export Figma slices into your workspace through the Framelink Figma MCP, then compress PNGs with pngquant via the bundled script.
 description: Framelink Figma MCP slice export into the workspace plus pngquant PNG compression (bundled script). Use for Framelink cut-asset workflows, Figma URLs, per-node download_figma_images, and post-export PNG optimization—not for Figma REST Images API or non-Framelink export.
 ---
 

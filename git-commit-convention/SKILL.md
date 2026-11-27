@@ -1,5 +1,10 @@
 ---
 name: git-commit-convention
+version: 1.0.0
+display_name: Git 提交规范
+display_name_en: Git Commit Convention
+description_zh: 按 Conventional Commits 规范（type 英文 + 中文描述）完成 git 提交：检查改动、排查敏感文件、按主题拆分提交，生成规范的提交信息并执行 commit。
+description_en: Make git commits following Conventional Commits (English type, Chinese subject) — review changes, catch sensitive files, split unrelated changes into focused commits, and write well-formed commit messages.
 description: 按 Conventional Commits 规范（type 英文 + 中文描述）完成 git 提交：检查改动、按主题拆分提交、排查敏感文件、生成规范的提交信息并执行 commit。凡是用户说"提交代码 / commit 一下 / 帮我提交 / 写个提交信息 / 生成 commit message / 整理一下提交 / 这些改动怎么提交"，或完成一项改动后要落 git 提交时，都应使用此 skill，即使用户没有提到"规范"二字。
 ---
 

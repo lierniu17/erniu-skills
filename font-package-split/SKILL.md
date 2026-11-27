@@ -1,5 +1,10 @@
 ---
 name: font-package-split
+version: 1.0.0
+display_name: 字体子集与分包
+display_name_en: Font Subset & Split
+description_zh: Web 字体瘦身：用 fonttools 按字符裁剪 TTF/OTF 并输出 WOFF2，可扫描项目源码只保留用到的字，再用 cn-font-split 拆成按需加载的分包与 result.css。
+description_en: Slim down web fonts — subset TTF/OTF by character with fonttools into WOFF2, optionally keeping only characters found in your source code, then split into on-demand shards plus result.css with cn-font-split.
 description: 中文字体 / Web 字体瘦身：用 fonttools 按字符裁剪 TTF/OTF 字体，输出 WOFF2（或 TTF），可直接扫描项目源码只保留用到的字，并可用 cn-font-split 拆分成按需加载的分包 + result.css。凡是用户提到字体子集、字体压缩、字体太大、中文字体加载慢、woff2、字体分包、按需加载字体、思源黑体/阿里巴巴普惠体等字体上网页，或要把设计稿字体用到前端项目时，都应使用此 skill，即使用户没说"子集"二字。
 ---
 
